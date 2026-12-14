@@ -120,6 +120,7 @@ def main() -> None:
         raise FileNotFoundError("RAG artifacts not found. Run `python run_all.py` first.")
 
     rag_model: RAGMemoryPredictor = joblib.load(rag_path)
+    rag_model.chroma_dir = str(base_dir / "outputs" / "chroma_db")
     runtime_bundle = joblib.load(runtime_path)
     hpmo_policy = runtime_bundle["policy"]
     use_llm = bool(args.llm or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
@@ -138,14 +139,20 @@ def main() -> None:
             explain_decision(df, rag_model, hpmo_policy, use_llm=use_llm)
         return
 
-    print("HPMO-RAG Interactive IN2P3 Job Simulator (press Enter for defaults)")
-    user_id = input("User ID [user0137]: ").strip() or "user0137"
-    command = input("Workload [htc_1cpu_1-4gb]: ").strip() or "htc_1cpu_1-4gb"
-    partition = input("Partition [htc]: ").strip() or "htc"
-    account = input("Account [account035]: ").strip() or "account035"
+    print("HPMO-RAG Interactive Job RAM Predictor (press Enter for defaults)")
+    user_id = input("User ID [user0137] (type new_user for Cold-Start): ").strip() or "user0137"
+    partition = input("Cluster Partition (htc / hpc / gpu) [hpc]: ").strip() or "hpc"
     req_cpus = int(input("Requested CPUs [4]: ").strip() or "4")
-    req_timelimit = int(input("Requested Time (min) [600]: ").strip() or "600")
     req_mem = float(input("User Requested RAM (GB) [32]: ").strip() or "32")
+    req_timelimit = int(input("Requested Time (min) [600]: ").strip() or "600")
+
+    cpu_grp = str(assign_cpu_group(pd.Series([float(req_cpus)])).iloc[0])
+    ram_grp = str(assign_ram_group(pd.Series([float(req_mem)])).iloc[0])
+    command = f"{partition}_{cpu_grp.replace(' ', '').lower()}_{ram_grp.replace(' ', '').lower()}"
+
+    full_df: pd.DataFrame = runtime_bundle["full_df"]
+    user_rows = full_df[full_df["user_id"] == user_id]
+    account = str(user_rows["account"].iloc[0]) if not user_rows.empty else "account_default"
 
     df = build_single_job_row(
         user_id, command, partition, account, req_cpus, req_timelimit, req_mem, runtime_bundle

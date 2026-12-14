@@ -179,15 +179,12 @@ class HPMOApp:
 
         self.tab_calc = tk.Frame(self.notebook, bg="#f1f5f9")
         self.tab_sim = tk.Frame(self.notebook, bg="#f1f5f9")
-        self.tab_charts = tk.Frame(self.notebook, bg="#f1f5f9")
 
         self.notebook.add(self.tab_calc, text="  ⚡ RAG RAM Calculator  ")
         self.notebook.add(self.tab_sim, text="  🔬 Full Simulation & CSV  ")
-        self.notebook.add(self.tab_charts, text="  📊 Visual Charts  ")
 
         self._build_calculator_tab()
         self._build_simulation_tab()
-        self._build_charts_tab()
 
     # ------------------------------------------------------------------
     # TAB 1: RAM Calculator
@@ -224,27 +221,21 @@ class HPMOApp:
         form.columnconfigure(1, weight=1)
 
         self.var_user = tk.StringVar(value="user0137")
-        self.var_cmd = tk.StringVar(value="htc_1cpu_1-4gb")
         self.var_part = tk.StringVar(value="htc")
-        self.var_acct = tk.StringVar(value="account035")
-        self.var_cpus = tk.StringVar(value="1")
+        self.var_cpus = tk.StringVar(value="4")
         self.var_time = tk.StringVar(value="600")
-        self.var_req_mem = tk.StringVar(value="3.0")
+        self.var_req_mem = tk.StringVar(value="16.0")
         self.var_weight = tk.DoubleVar(value=12.0)
 
-        self.combo_user = ttk.Combobox(form, textvariable=self.var_user, values=["user0137", "user0005", "new_in2p3_user"])
-        self.combo_cmd = ttk.Combobox(form, textvariable=self.var_cmd, values=self.COMMANDS)
+        self.combo_user = ttk.Combobox(form, textvariable=self.var_user, values=["user0137", "user0112", "user0250", "new_in2p3_user"])
         self.combo_part = ttk.Combobox(form, textvariable=self.var_part, values=self.PARTITIONS, state="readonly")
-        self.combo_acct = ttk.Combobox(form, textvariable=self.var_acct, values=self.ACCOUNTS)
 
         rows = [
             ("User ID:", self.combo_user),
-            ("Workload Profile:", self.combo_cmd),
             ("Cluster Partition:", self.combo_part),
-            ("Project Account:", self.combo_acct),
             ("CPUs Requested:", ttk.Combobox(form, textvariable=self.var_cpus, values=self.CPUS, state="readonly")),
-            ("Time Limit (minutes):", ttk.Spinbox(form, from_=1, to=20160, increment=30, textvariable=self.var_time)),
             ("User Requested RAM (GB):", ttk.Spinbox(form, from_=0.5, to=512, increment=1, textvariable=self.var_req_mem)),
+            ("Time Limit (minutes):", ttk.Spinbox(form, from_=1, to=20160, increment=30, textvariable=self.var_time)),
         ]
 
         for idx, (label_text, widget) in enumerate(rows):
@@ -497,57 +488,6 @@ class HPMOApp:
         self.tree_models.pack(fill="x", padx=18, pady=(0, 14))
 
     # ------------------------------------------------------------------
-    # TAB 3: Visual Charts
-    # ------------------------------------------------------------------
-    def _build_charts_tab(self) -> None:
-        bar = tk.Frame(self.tab_charts, bg="#ffffff", highlightbackground="#cbd5e1", highlightthickness=1)
-        bar.pack(fill="x", pady=(10, 10))
-
-        self.chart_files = [
-            ("Policy Comparison", "02_policy_comparison.png"),
-            ("RAG Accuracy & Drivers", "01_ml_model_comparison.png"),
-            ("Wastage vs. Failure Trade-Off", "03_tradeoff_curve.png"),
-            ("Sample Job Examples", "04_sample_job_allocations.png"),
-        ]
-
-        btn_wrap = tk.Frame(bar, bg="#ffffff")
-        btn_wrap.pack(fill="x", padx=14, pady=10)
-
-        for label, fname in self.chart_files:
-            tk.Button(
-                btn_wrap,
-                text=label,
-                font=("Segoe UI", 9, "bold"),
-                fg="#0f172a",
-                bg="#e2e8f0",
-                activebackground="#cbd5e1",
-                relief="flat",
-                cursor="hand2",
-                padx=12,
-                pady=6,
-                command=lambda f=fname: self._show_chart(f),
-            ).pack(side="left", padx=(0, 8))
-
-        tk.Button(
-            btn_wrap,
-            text="📁 Open Outputs Folder",
-            font=("Segoe UI", 9, "bold"),
-            fg="#ffffff",
-            bg="#1e293b",
-            relief="flat",
-            cursor="hand2",
-            padx=12,
-            pady=6,
-            command=self._open_outputs_folder,
-        ).pack(side="right")
-
-        viewer = tk.Frame(self.tab_charts, bg="#ffffff", highlightbackground="#cbd5e1", highlightthickness=1)
-        viewer.pack(fill="both", expand=True)
-
-        self.lbl_chart_view = tk.Label(viewer, text="Select a chart above.", bg="#ffffff", fg="#64748b", font=("Segoe UI", 11))
-        self.lbl_chart_view.pack(fill="both", expand=True, padx=12, pady=12)
-
-    # ------------------------------------------------------------------
     # Logic & Data Loading
     # ------------------------------------------------------------------
     def _find_existing_file(self, relative: str) -> Path | None:
@@ -560,14 +500,15 @@ class HPMOApp:
     def _load_initial_models(self) -> None:
         rag_path = self._find_existing_file("models/rag_predictor.joblib")
         runtime_path = self._find_existing_file("models/hpmo_runtime.joblib")
+        chroma_path = self._find_existing_file("chroma_db")
 
-        if rag_path and runtime_path:
+        if rag_path and runtime_path and chroma_path:
             self.rag_model = joblib.load(rag_path)
+            self.rag_model.chroma_dir = str(chroma_path)
             self.runtime_bundle = joblib.load(runtime_path)
             self._sync_dropdown_options()
             self._prepare_cal_cache()
             self._populate_tables_from_disk()
-            self._show_chart("02_policy_comparison.png")
             self.status_badge.config(text="Ready • ChromaDB RAG + IN2P3 2024", bg="#065f46")
             self.calculate_single_job()
         else:
@@ -578,18 +519,14 @@ class HPMOApp:
         if self.runtime_bundle is None:
             return
         full_df: pd.DataFrame = self.runtime_bundle["full_df"]
-        top_users = full_df["user_id"].value_counts().head(20).index.tolist() + ["new_in2p3_user"]
+        top_users = full_df["user_id"].value_counts().head(10).index.tolist() + ["new_in2p3_user"]
         self.combo_user["values"] = top_users
-        self.combo_cmd["values"] = sorted(full_df["command"].astype(str).unique().tolist())
         self.combo_part["values"] = sorted(full_df["partition"].astype(str).unique().tolist())
-        self.combo_acct["values"] = sorted(full_df["account"].astype(str).unique().tolist()[:40])
         if top_users:
             u0 = str(top_users[0])
             row0 = full_df[full_df["user_id"] == u0].iloc[0]
             self.var_user.set(u0)
-            self.var_cmd.set(str(row0["command"]))
             self.var_part.set(str(row0["partition"]))
-            self.var_acct.set(str(row0["account"]))
             self.var_cpus.set(str(int(row0["req_cpus"])))
             self.var_req_mem.set(str(round(float(row0["req_mem_gb"]), 1)))
 
@@ -613,18 +550,14 @@ class HPMOApp:
             rng = np.random.default_rng()
             if rng.random() < 0.25:
                 self.var_user.set("new_in2p3_user")
-                self.var_cmd.set("unseen_hpc_workflow")
                 self.var_part.set("hpc")
-                self.var_acct.set("account_new")
                 self.var_cpus.set("8")
                 self.var_time.set("240")
                 self.var_req_mem.set("48.0")
             else:
                 row = full_df.sample(1).iloc[0]
                 self.var_user.set(str(row["user_id"]))
-                self.var_cmd.set(str(row["command"]))
                 self.var_part.set(str(row["partition"]))
-                self.var_acct.set(str(row["account"]))
                 self.var_cpus.set(str(int(row["req_cpus"])))
                 self.var_time.set(str(int(round(float(row["req_timelimit_min"])))))
                 self.var_req_mem.set(str(round(float(row["req_mem_gb"]), 2)))
@@ -635,18 +568,21 @@ class HPMOApp:
         category_maps: dict[str, dict[str, int]] = self.runtime_bundle["category_maps"]
 
         user_id = self.var_user.get().strip() or "new_user"
-        command = self.var_cmd.get().strip()
-        partition = self.var_part.get().strip()
-        account = self.var_acct.get().strip()
+        partition = self.var_part.get().strip() or "htc"
         req_cpus = max(1, int(float(self.var_cpus.get())))
         req_time = max(1, int(float(self.var_time.get())))
         req_mem = max(0.1, float(self.var_req_mem.get()))
 
-        user_hist = full_df[full_df["user_id"] == user_id]["actual_max_rss_gb"]
-        cmd_hist = full_df[full_df["command"] == command]["actual_max_rss_gb"]
-        global_median = float(full_df["actual_max_rss_gb"].median())
         cpu_grp = str(assign_cpu_group(pd.Series([float(req_cpus)])).iloc[0])
         ram_grp = str(assign_ram_group(pd.Series([float(req_mem)])).iloc[0])
+        command = f"{partition}_{cpu_grp.replace(' ', '').lower()}_{ram_grp.replace(' ', '').lower()}"
+
+        user_rows = full_df[full_df["user_id"] == user_id]
+        account = str(user_rows["account"].iloc[0]) if not user_rows.empty else "account_default"
+
+        user_hist = user_rows["actual_max_rss_gb"]
+        cmd_hist = full_df[full_df["command"] == command]["actual_max_rss_gb"]
+        global_median = float(full_df["actual_max_rss_gb"].median())
 
         return pd.DataFrame(
             [
@@ -734,7 +670,7 @@ class HPMOApp:
 
         mem_int = max(1, int(round(final_grant)))
         cpus_int = int(float(self.var_cpus.get()))
-        cmd_name = self.var_cmd.get()
+        cmd_name = str(job_df["command"].iloc[0])
         part_name = self.var_part.get()
         self.last_sbatch_cmd = f"sbatch --partition={part_name} --cpus-per-task={cpus_int} --mem={mem_int}G {cmd_name}.sh"
         self.lbl_sbatch.config(text=self.last_sbatch_cmd)
@@ -860,7 +796,6 @@ class HPMOApp:
         self._prepare_cal_cache()
         self._fill_policy_table(summary_df)
         self._fill_model_table(model_eval_df)
-        self._show_chart("02_policy_comparison.png")
         self.calculate_single_job()
         self.btn_run_sim.config(state="normal")
         self.btn_upload_csv.config(state="normal")
@@ -908,16 +843,6 @@ class HPMOApp:
                 "end",
                 values=(r["model"], f"{r['r2']:.3f}", f"{r['mae_gb']:.2f} GB", f"{r['rmse_gb']:.2f} GB"),
             )
-
-    def _show_chart(self, filename: str) -> None:
-        chart_path = self._find_existing_file(f"figures/{filename}")
-        if chart_path is None:
-            self.lbl_chart_view.config(text=f"Chart {filename} not found yet. Run simulation first.", image="")
-            return
-        img = Image.open(chart_path)
-        img.thumbnail((1040, 560), Image.Resampling.LANCZOS)
-        self.chart_photo = ImageTk.PhotoImage(img)
-        self.lbl_chart_view.config(image=self.chart_photo, text="")
 
     def _open_outputs_folder(self) -> None:
         self.output_root.mkdir(parents=True, exist_ok=True)

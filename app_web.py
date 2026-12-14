@@ -260,28 +260,30 @@ def render_calculator_tab(state: dict) -> None:
         if p_cols[idx].button(name, width="stretch"):
             apply_preset(name, full_df)
 
-    cmd_options = sorted(set(full_df["command"].astype(str).unique()).union({v[1] for v in DEFAULT_PRESETS.values()}))
     part_options = sorted(set(full_df["partition"].astype(str).unique()).union({v[2] for v in DEFAULT_PRESETS.values()}))
-    acct_options = sorted(set(full_df["account"].astype(str).unique()).union({v[3] for v in DEFAULT_PRESETS.values()}))
     cpu_options = sorted(set([1, 2, 4, 5, 8, 16, 20, 32, 64]).union(full_df["req_cpus"].astype(int).unique().tolist()))
 
     left_col, right_col = st.columns([5, 7], gap="large")
 
     with left_col:
         st.subheader("1. Incoming HPC Job Details")
-        user_id = st.text_input(
-            "User ID (try any new name like `new_in2p3_user` for Cold-Start)",
+        c0, c1 = st.columns(2)
+        user_id = c0.text_input(
+            "User ID (`new_in2p3_user` = Cold-Start)",
             key="calc_user",
         )
-        c1, c2 = st.columns(2)
-        command = c1.selectbox("Workload Profile", cmd_options, key="calc_cmd")
-        partition = c2.selectbox("Cluster Partition", part_options, key="calc_part")
-        c3, c4 = st.columns(2)
-        account = c3.selectbox("Project Account", acct_options, key="calc_acct")
-        req_cpus = c4.selectbox("CPUs Requested", cpu_options, key="calc_cpus")
-        c5, c6 = st.columns(2)
-        req_time = c5.number_input("Time Limit (minutes)", min_value=1, max_value=20160, step=30, key="calc_time")
-        req_mem = c6.number_input("User Requested RAM (GB)", min_value=0.5, max_value=512.0, step=1.0, key="calc_req_mem")
+        partition = c1.selectbox("Cluster Partition", part_options, key="calc_part")
+        c2, c3, c4 = st.columns(3)
+        req_cpus = c2.selectbox("CPUs Requested", cpu_options, key="calc_cpus")
+        req_mem = c3.number_input("Requested RAM (GB)", min_value=0.5, max_value=512.0, step=1.0, key="calc_req_mem")
+        req_time = c4.number_input("Time Limit (min)", min_value=1, max_value=20160, step=30, key="calc_time")
+
+        clean_user = user_id.strip() or "new_user"
+        cpu_grp = str(assign_cpu_group(pd.Series([float(req_cpus)])).iloc[0])
+        ram_grp = str(assign_ram_group(pd.Series([float(req_mem)])).iloc[0])
+        command = f"{partition}_{cpu_grp.replace(' ', '').lower()}_{ram_grp.replace(' ', '').lower()}"
+        user_rows = full_df[full_df["user_id"] == clean_user]
+        account = str(user_rows["account"].iloc[0]) if not user_rows.empty else "account_default"
 
         weight = st.slider(
             "Safety vs. Saving Slider (Failure Cost Weight)",
@@ -309,7 +311,7 @@ def render_calculator_tab(state: dict) -> None:
     job_df = build_single_job_df(
         full_df,
         category_maps,
-        user_id.strip() or "new_user",
+        clean_user,
         command,
         partition,
         account,
@@ -551,11 +553,10 @@ def main() -> None:
 
     state = load_artifacts()
 
-    tab_calc, tab_sim, tab_models = st.tabs(
+    tab_calc, tab_sim = st.tabs(
         [
             "⚡ Smart RAG Calculator",
             "🔬 Policy Simulator & Trade-Off",
-            "📊 RAG Architecture & Metrics",
         ]
     )
 
@@ -563,8 +564,6 @@ def main() -> None:
         render_calculator_tab(state)
     with tab_sim:
         render_simulation_tab(state)
-    with tab_models:
-        render_models_tab(state)
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
 policy,num_jobs,jobs_failed,under_allocation_rate_pct,job_failure_rate_pct,memory_utilization_pct,effective_utilization_pct,total_granted_gb,total_wasted_gb,avg_waste_per_job_gb,avg_safety_margin_gb,cold_start_jobs,failure_cost_weight
-Proposed Adaptive RAG (HPMO),2000,739,36.95,36.95,66.29,46.88,42081.4,10034.43,5.02,3.35,119,1.5
-Proposed Adaptive RAG (HPMO),2000,674,33.7,33.7,64.6,47.09,44757.16,11549.15,5.77,4.69,119,3.0
-Proposed Adaptive RAG (HPMO),2000,603,30.15,30.15,64.85,48.9,46193.83,12243.07,6.12,5.41,119,5.0
-Proposed Adaptive RAG (HPMO),2000,563,28.15,28.15,65.01,50.65,46927.7,12789.64,6.39,5.77,119,8.0
-Proposed Adaptive RAG (HPMO),2000,556,27.8,27.8,64.77,50.64,47147.81,12987.99,6.49,5.88,119,12.0
-Proposed Adaptive RAG (HPMO),2000,452,22.6,22.6,64.94,52.61,48548.34,13792.54,6.9,6.58,119,18.0
-Proposed Adaptive RAG (HPMO),2000,399,19.95,19.95,64.84,53.29,48975.3,14152.36,7.08,6.8,119,28.0
-Proposed Adaptive RAG (HPMO),2000,398,19.9,19.9,64.8,53.27,49008.24,14184.45,7.09,6.81,119,45.0
+Proposed Adaptive RAG (HPMO),2000,677,33.85,33.85,66.25,47.12,42293.9,10150.28,5.08,3.2,76,1.5
+Proposed Adaptive RAG (HPMO),2000,622,31.1,31.1,64.66,47.08,44659.99,11490.53,5.75,4.39,76,3.0
+Proposed Adaptive RAG (HPMO),2000,569,28.45,28.45,63.97,47.91,46372.78,12512.23,6.26,5.24,76,5.0
+Proposed Adaptive RAG (HPMO),2000,535,26.75,26.75,64.11,49.4,46967.36,12989.7,6.49,5.54,76,8.0
+Proposed Adaptive RAG (HPMO),2000,527,26.35,26.35,63.83,49.38,47202.89,13204.66,6.6,5.66,76,12.0
+Proposed Adaptive RAG (HPMO),2000,471,23.55,23.55,62.4,50.06,49487.37,14930.35,7.47,6.8,76,18.0
+Proposed Adaptive RAG (HPMO),2000,431,21.55,21.55,62.44,50.72,49818.77,15198.49,7.6,6.97,76,28.0
+Proposed Adaptive RAG (HPMO),2000,429,21.45,21.45,62.31,50.65,49916.49,15292.36,7.65,7.01,76,45.0
