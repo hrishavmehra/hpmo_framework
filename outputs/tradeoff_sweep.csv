@@ -1,0 +1,9 @@
+policy,num_jobs,jobs_failed,under_allocation_rate_pct,job_failure_rate_pct,memory_utilization_pct,effective_utilization_pct,total_granted_gb,total_wasted_gb,avg_waste_per_job_gb,avg_safety_margin_gb,cold_start_jobs,failure_cost_weight
+Proposed Adaptive ML (HPMO),1500,406,27.07,27.07,65.43,51.17,74919.15,20251.17,13.5,11.38,94,1.5
+Proposed Adaptive ML (HPMO),1500,216,14.4,14.4,63.01,55.88,83999.44,27549.4,18.37,17.44,94,3.0
+Proposed Adaptive ML (HPMO),1500,126,8.4,8.4,60.09,56.31,91243.19,34116.41,22.74,22.26,94,5.0
+Proposed Adaptive ML (HPMO),1500,91,6.07,6.07,56.82,54.5,98074.9,40622.95,27.08,26.82,94,8.0
+Proposed Adaptive ML (HPMO),1500,75,5.0,5.0,55.42,53.57,101146.8,43591.99,29.06,28.87,94,12.0
+Proposed Adaptive ML (HPMO),1500,63,4.2,4.2,53.53,52.01,105087.5,47436.9,31.62,31.49,94,18.0
+Proposed Adaptive ML (HPMO),1500,54,3.6,3.6,52.34,51.08,107876.2,50173.74,33.45,33.35,94,28.0
+Proposed Adaptive ML (HPMO),1500,45,3.0,3.0,50.39,49.47,112616.25,54859.64,36.57,36.51,94,45.0

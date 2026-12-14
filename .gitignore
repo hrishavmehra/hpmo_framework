@@ -1,0 +1,21 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ipynb_checkpoints/
+
+# PyInstaller build artifacts
+build/
+dist/
+
+# Virtual environments & IDE files
+.venv/
+venv/
+.vscode/
+.idea/
+
+# OS / temp files
+.DS_Store
+Thumbs.db
+*.tmp
