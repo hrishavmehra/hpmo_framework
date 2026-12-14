@@ -1,10 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_all
 
-datas = [('outputs', 'outputs'), ('data', 'data')]
+datas = [('outputs', 'outputs'), ('data/in2p3_2024_10k.csv', 'data')]
 binaries = []
 hiddenimports = ['PIL._tkinter_finder']
-tmp_ret = collect_all('lightgbm')
+tmp_ret = collect_all('chromadb')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 
 

@@ -5,6 +5,10 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 
+# Raw downloaded traces & vector db cache
+data/raw/
+outputs/chroma_db/
+
 # PyInstaller build artifacts
 build/
 dist/

@@ -1,5 +1,5 @@
 policy,num_jobs,jobs_failed,under_allocation_rate_pct,job_failure_rate_pct,memory_utilization_pct,effective_utilization_pct,total_granted_gb,total_wasted_gb,avg_waste_per_job_gb,avg_safety_margin_gb,cold_start_jobs,waste_reduction_vs_user_pct
-Conventional (User-Requested),1500,4,0.27,0.27,32.36,32.33,178820.0,120839.24,80.56,0.0,0,0.0
-AMPRO-HPCC Style (Raw ML),1500,713,47.53,47.53,77.17,43.15,57845.88,7386.03,4.92,0.0,0,93.89
-Fixed Margin (+25% ML),1500,330,22.0,22.0,70.1,56.01,72307.35,17272.13,11.51,9.64,0,85.71
-Proposed Adaptive ML (HPMO),1500,75,5.0,5.0,55.42,53.57,101146.8,43591.99,29.06,28.87,94,63.93
+Conventional (User-Requested),2000,218,10.9,10.9,60.87,54.2,54128.6,18856.4,9.43,0.0,0,0.0
+Raw RAG (Zero Margin),2000,1071,53.55,53.55,67.64,34.92,35380.81,5911.11,2.96,0.0,0,68.65
+Fixed Margin (+25% RAG),2000,695,34.75,34.75,64.91,48.94,44226.01,11702.03,5.85,4.42,0,37.94
+Proposed Adaptive RAG (HPMO),2000,556,27.8,27.8,64.77,50.64,47147.81,12987.99,6.49,5.88,119,31.12

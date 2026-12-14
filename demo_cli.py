@@ -1,13 +1,17 @@
-"""Interactive / CLI demo tool simulating a user submitting a Slurm job to HPMO."""
+"""Interactive / CLI demo tool simulating a user submitting an IN2P3 Slurm job to HPMO-RAG."""
 
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
+
+from src.data_pipeline import assign_cpu_group, assign_ram_group
+from src.rag_model import RAGMemoryPredictor
 
 
 def build_single_job_row(
@@ -19,8 +23,10 @@ def build_single_job_row(
     req_timelimit_min: int,
     req_mem_gb: float,
     runtime_bundle: dict,
+    req_gpus: int = 0,
+    el9: int = 0,
 ) -> pd.DataFrame:
-    """Build submission-time feature vector using past historical job logs."""
+    """Build submission-time job profile using past historical job logs."""
     full_df: pd.DataFrame = runtime_bundle["full_df"]
     category_maps: dict[str, dict[str, int]] = runtime_bundle["category_maps"]
 
@@ -28,12 +34,19 @@ def build_single_job_row(
     cmd_hist = full_df[full_df["command"] == command]["actual_max_rss_gb"]
     global_median = float(full_df["actual_max_rss_gb"].median())
 
+    cpu_grp = str(assign_cpu_group(pd.Series([float(req_cpus)])).iloc[0])
+    ram_grp = str(assign_ram_group(pd.Series([float(req_mem_gb)])).iloc[0])
+
     row = {
         "user_id": user_id,
         "account": account,
         "partition": partition,
         "command": command,
+        "cpu_group": cpu_grp,
+        "ram_group": ram_grp,
         "req_cpus": float(req_cpus),
+        "req_gpus": float(req_gpus),
+        "el9": float(el9),
         "req_timelimit_min": float(req_timelimit_min),
         "req_mem_gb": float(req_mem_gb),
         "req_mem_per_cpu": float(req_mem_gb) / max(req_cpus, 1),
@@ -57,74 +70,87 @@ def build_single_job_row(
 
 def explain_decision(
     job_df: pd.DataFrame,
-    suite,
+    rag_model: RAGMemoryPredictor,
     hpmo_policy,
+    use_llm: bool = False,
 ) -> None:
-    """Predict memory and display a clear comparison for the submitted job."""
-    pred_gb, unc_gb = suite.predict_with_uncertainty(job_df)
-    alloc = hpmo_policy.allocate(job_df, pred_gb, unc_gb)
+    """Retrieve similar ChromaDB jobs, reason, and display HPMO-RAG decision."""
+    explanation = rag_model.explain_single_job(job_df, use_llm=use_llm)
+    pred_arr = np.array([explanation.predicted_mem_gb], dtype=float)
+    unc_arr = np.array([explanation.uncertainty_gb], dtype=float)
+    alloc = hpmo_policy.allocate(job_df, pred_arr, unc_arr)
 
     user_req = float(job_df["req_mem_gb"].iloc[0])
-    raw_pred = float(pred_gb[0])
-    unc = float(unc_gb[0])
+    raw_pred = explanation.predicted_mem_gb
+    unc = explanation.uncertainty_gb
     margin = float(alloc.safety_margin_gb[0])
     final_grant = float(alloc.granted_mem_gb[0])
     is_cold = bool(alloc.is_cold_start[0])
 
-    print("\n--- HPMO Memory Allocation Decision ---")
-    print(f"User / Job Type       : {job_df['user_id'].iloc[0]} / {job_df['command'].iloc[0]} ({job_df['partition'].iloc[0]})")
+    print("\n--- HPMO-RAG Memory Allocation Decision ---")
+    print(f"User / Workload       : {job_df['user_id'].iloc[0]} / {job_df['command'].iloc[0]} ({job_df['partition'].iloc[0]})")
     print(f"User Requested (sbatch): {user_req:.2f} GB")
-    print(f"Raw LightGBM Guess    : {raw_pred:.2f} GB  (Model uncertainty: ±{unc:.2f} GB)")
-    print(f"Cold-Start Fallback?  : {'YES (new user/job type - safe cluster buffer)' if is_cold else 'NO (using historical error profile)'}")
+    print(f"Reasoning Mode        : {explanation.reasoning_mode} (OOM Risk: {explanation.risk_level})")
+    print(f"RAG Raw Estimate      : {raw_pred:.2f} GB  (Retrieval spread: ±{unc:.2f} GB)")
+    print(f"Cold-Start Fallback?  : {'YES (new user/workload - safe cluster buffer)' if is_cold else 'NO (using historical error profile)'}")
     print(f"Adaptive Safety Buffer: +{margin:.2f} GB")
-    print(f"Final HPMO Grant      : {final_grant:.2f} GB")
+    print(f"Final HPMO-RAG Grant  : {final_grant:.2f} GB")
     saved = user_req - final_grant
-    if saved > 0:
-        print(f"Memory Saved vs User  : {saved:.2f} GB ({100.0 * saved / user_req:.1f}% less waste!)")
+    if saved >= -0.005:
+        saved_disp = max(0.0, saved)
+        print(f"Memory Saved vs User  : {saved_disp:.2f} GB ({100.0 * saved_disp / max(user_req, 0.1):.1f}% less waste!)")
     else:
         print(f"Extra Safety Added    : +{-saved:.2f} GB above user's request to prevent OOM crash.")
+    print(f"RAG Reasoning         : {explanation.reasoning_summary}")
+    print("Top Retrieved Similar Jobs from ChromaDB:")
+    print(explanation.retrieved_jobs.head(5).to_string(index=False))
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="HPMO single-job submission demo.")
-    parser.add_argument("--preset", action="store_true", help="Run built-in sample jobs without prompting.")
+    parser = argparse.ArgumentParser(description="HPMO-RAG single-job submission demo (IN2P3 2024).")
+    parser.add_argument("--preset", action="store_true", help="Run built-in IN2P3 sample jobs without prompting.")
+    parser.add_argument("--llm", action="store_true", help="Use Gemini LLM reasoning if GEMINI_API_KEY is set.")
     args = parser.parse_args()
 
     base_dir = Path(__file__).resolve().parent
-    suite_path = base_dir / "outputs" / "models" / "predictor_suite.joblib"
+    rag_path = base_dir / "outputs" / "models" / "rag_predictor.joblib"
     runtime_path = base_dir / "outputs" / "models" / "hpmo_runtime.joblib"
 
-    if not suite_path.exists() or not runtime_path.exists():
-        raise FileNotFoundError("Models not found. Run `python run_all.py` first.")
+    if not rag_path.exists() or not runtime_path.exists():
+        raise FileNotFoundError("RAG artifacts not found. Run `python run_all.py` first.")
 
-    suite = joblib.load(suite_path)
+    rag_model: RAGMemoryPredictor = joblib.load(rag_path)
     runtime_bundle = joblib.load(runtime_path)
     hpmo_policy = runtime_bundle["policy"]
+    use_llm = bool(args.llm or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
 
     if args.preset:
+        full_df: pd.DataFrame = runtime_bundle["full_df"]
+        top_user = str(full_df["user_id"].value_counts().index[0])
+        top_acct = str(full_df.loc[full_df["user_id"] == top_user, "account"].iloc[0])
         samples = [
-            ("user_005", "genome_assembly", "highmem", "bioinfo", 16, 240, 128.0),
-            ("user_012", "pytorch_train", "gpu", "ai_lab", 8, 120, 64.0),
-            ("brand_new_student", "rna_seq_novo", "compute", "bioinfo", 8, 180, 96.0),
+            (top_user, "htc_1cpu_1-4gb", "htc", top_acct, 1, 600, 3.0),
+            ("user0250", "hpc_17-32cpus_64-256gb", "hpc", "account013", 20, 1440, 70.3),
+            ("brand_new_in2p3_user", "unseen_gpu_pipeline", "gpu", "account_new", 8, 240, 96.0),
         ]
         for s in samples:
             df = build_single_job_row(*s, runtime_bundle=runtime_bundle)
-            explain_decision(df, suite, hpmo_policy)
+            explain_decision(df, rag_model, hpmo_policy, use_llm=use_llm)
         return
 
-    print("HPMO Interactive Job Submission Simulator (press Enter for defaults)")
-    user_id = input("User ID [user_005]: ").strip() or "user_005"
-    command = input("Command [genome_assembly]: ").strip() or "genome_assembly"
-    partition = input("Partition [highmem]: ").strip() or "highmem"
-    account = input("Account [bioinfo]: ").strip() or "bioinfo"
-    req_cpus = int(input("Requested CPUs [16]: ").strip() or "16")
-    req_timelimit = int(input("Requested Time (min) [240]: ").strip() or "240")
-    req_mem = float(input("User Requested RAM (GB) [128]: ").strip() or "128")
+    print("HPMO-RAG Interactive IN2P3 Job Simulator (press Enter for defaults)")
+    user_id = input("User ID [user0137]: ").strip() or "user0137"
+    command = input("Workload [htc_1cpu_1-4gb]: ").strip() or "htc_1cpu_1-4gb"
+    partition = input("Partition [htc]: ").strip() or "htc"
+    account = input("Account [account035]: ").strip() or "account035"
+    req_cpus = int(input("Requested CPUs [4]: ").strip() or "4")
+    req_timelimit = int(input("Requested Time (min) [600]: ").strip() or "600")
+    req_mem = float(input("User Requested RAM (GB) [32]: ").strip() or "32")
 
     df = build_single_job_row(
         user_id, command, partition, account, req_cpus, req_timelimit, req_mem, runtime_bundle
     )
-    explain_decision(df, suite, hpmo_policy)
+    explain_decision(df, rag_model, hpmo_policy, use_llm=use_llm)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""HPMO: Machine Learning-Driven Adaptive Memory Allocation Framework for HPC Systems."""
+"""HPMO: RAG-Driven Adaptive Memory Allocation Framework for HPC Systems."""
 
 import os
 
