@@ -1,7 +1,4 @@
 # HPMO-RAG: Retrieval-Augmented Adaptive Memory Allocation Framework for HPC Systems
-
-**Department of Information Technology — Acropolis Institute of Technology and Research**
-
 ## What This Project Does
 In shared HPC clusters running **Slurm**, users estimate how much RAM their job needs before execution. Asking for too little RAM triggers an Out-Of-Memory (OOM) kill, so users heavily over-request memory—wasting cluster capacity.
 
